@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.adb_toolkit_pro.json
+.env
+.env.*
+*.log
+*.apk
+*.apks
+*.apkm
+*.xapk
+*.img
+bugreport*.zip
