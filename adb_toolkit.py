@@ -4,10 +4,11 @@ import os, sys, subprocess, threading, shutil, queue, time, json, hmac, hashlib,
 from pathlib import Path
 from datetime import datetime
 from tkinter import ttk, filedialog, messagebox, simpledialog
+from adb_toolkit_extensions import ToolkitExtensions
 from adb_toolkit_utils import find_executable, missing_dependencies, normalize_fastboot_variable, validate_slot
 
 APP = "ADB Toolkit"
-VERSION = "3.0 PRO"
+VERSION = "3.1 PRO"
 
 COMMON = [
     os.path.join(os.environ.get("LOCALAPPDATA", ""), "Android", "Sdk", "platform-tools"),
@@ -70,6 +71,10 @@ NAV = [
     ("plataforma", "🧩", "MediaTek / Qualcomm"),
     ("inalambrico", "📶", "Inalámbrico"),
     ("fastboot", "🔌", "Fastboot"),
+    ("automatizacion", "◈", "Automatización"),
+    ("magisk", "◉", "Magisk"),
+    ("galeria", "▧", "Galería"),
+    ("recuperacion", "↺", "Recuperación"),
     ("ajustes", "⚙", "Ajustes"),
 ]
 
@@ -176,7 +181,7 @@ class LicenseDialog(tk.Toplevel):
             self.error_lbl.config(text="Clave inválida. Revisa el formato XXXX-XXXX-XXXX-XXXX-XXXX.")
 
 
-class App(tk.Tk):
+class App(ToolkitExtensions, tk.Tk):
     def __init__(self):
         super().__init__()
         self.withdraw()
@@ -213,6 +218,7 @@ class App(tk.Tk):
         self.active_section = "panel"
         self.protocol("WM_DELETE_WINDOW", self.close)
 
+        self.init_extensions()
         self._logo_small = tk.PhotoImage(data=LOGO_SMALL, master=self)
         self._logo_hero = tk.PhotoImage(data=LOGO_HERO, master=self)
         self.iconphoto(True, self._logo_small)
@@ -330,6 +336,10 @@ class App(tk.Tk):
         self.platform_tab()
         self.wireless_tab()
         self.fastboot_tab()
+        self.automation_tab()
+        self.magisk_tab()
+        self.gallery_tab()
+        self.recovery_tab()
         self.settings_tab()
 
         footer = tk.Frame(self, bg=self.C["BG_ALT"])
@@ -416,7 +426,7 @@ class App(tk.Tk):
             bar = tk.Frame(row, bg=self.C["BG_ALT"], width=4)
             bar.pack(side="left", fill="y")
             lbl = tk.Label(row, text=self._nav_label(key, icon, label), bg=self.C["BG_ALT"], fg=self.C["FG_DIM"],
-                             font=("Segoe UI", 10), anchor="w", padx=6, pady=9)
+                             font=("Segoe UI", 10), anchor="w", padx=6, pady=6)
             lbl.pack(side="left", fill="x", expand=True)
             for w in (row, bar, lbl):
                 w.bind("<Button-1>", lambda e, k=key: self.show_section(k))
@@ -670,6 +680,7 @@ class App(tk.Tk):
     def close(self):
         if self._closing:
             return
+        self.auto_cancel()
         self._closing = True
         self._cancel_event.set()
         self.log_streaming = False
@@ -732,6 +743,8 @@ class App(tk.Tk):
         self.after(2500, self._monitor_devices)
 
     def _device_changed(self):
+        if hasattr(self, 'auto_table'):
+            self.extensions_device_changed()
         if hasattr(self, 'battery_meter'):
             self.battery_meter['value'] = 0
         if self.log_streaming:
