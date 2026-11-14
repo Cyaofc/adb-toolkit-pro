@@ -333,7 +333,7 @@ class ToolkitExtensions:
         step=(Step('long_press',dict(x=start[0],y=start[1],ms=ms)) if ms>=600 else Step('tap',dict(x=start[0],y=start[1]))) if math.dist(start,end)<15 else Step('swipe',dict(x1=start[0],y1=start[1],x2=end[0],y2=end[1],ms=ms))
         self.auto_steps.append(step);self.auto_render()
         if self.auto_immediate.get():
-            serial=self.target();backend=AutomationBackend(self,self.auto_stop)
+            serial=self.target();backend=AutomationBackend(self,threading.Event())
             self.background(lambda:execute_step(step,serial,lambda t:None,lambda:False,backend),lambda _:self.auto_screen(),self.auto_out)
 
     def magisk_tab(self):
