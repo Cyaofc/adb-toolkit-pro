@@ -64,3 +64,18 @@ python -m unittest discover -s tests -v
 ```
 
 Las operaciones con Magisk, fabricantes y papeleras reales requieren validación con un teléfono. Ninguna prueba automática modifica un dispositivo.
+
+## Novedades 3.2: Pasaporte del dispositivo
+
+La sección **Pasaporte** adapta el panel de referencia al diseño morado de ADB Toolkit, con ficha del equipo, indicadores, evolución e historial. Se abre desde el menú lateral o desde el Panel general.
+
+1. Conecta y autoriza el teléfono. Pulsa **Leer teléfono** para registrar modelo, fabricante, Android, SDK, parche de seguridad, carga y estado de batería, temperatura y almacenamiento cuando el equipo los informa.
+2. Usa **Evaluar / editar** para guardar ubicación, estado del servicio, notas, valor y costo en MXN/USD/EUR y resultados manuales de pantalla, táctil, cámara, micrófono, altavoz, botones, carga y Wi-Fi.
+3. Consulta fichas anteriores en el selector, incluso sin tener el teléfono conectado. La gráfica muestra las últimas 30 observaciones de carga o valor/costo; las monedas no se mezclan.
+4. **Exportar ficha** guarda un informe HTML imprimible o un JSON con lecturas, evaluaciones e historial completos. La vista de historial muestra los 40 eventos más recientes.
+
+El historial se guarda únicamente en la laptop, en `~/.adb_toolkit_passports.sqlite3`. Esta base de datos está excluida del repositorio. Los registros se separan por el número de serie ADB; una conexión por otro transporte que tenga otro identificador puede aparecer como una ficha distinta. No se capturan automáticamente IMEI ni imágenes del usuario.
+
+Los valores económicos se introducen manualmente; el margen se calcula como `(valor − costo) / valor`. La carga de batería no es salud de capacidad ni desgaste. Las pruebas físicas aparecen **Sin probar** hasta que un operador registra el resultado. No se afirman certificaciones, borrado seguro o desbloqueo de operador. Los fallos parciales de lectura se conservan en la ficha.
+
+`adb_device_passport.py` contiene la persistencia SQLite, el análisis de lecturas, la exportación y la nueva interfaz. Conserva este módulo junto a los demás archivos Python de la app.

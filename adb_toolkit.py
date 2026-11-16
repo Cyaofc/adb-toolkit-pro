@@ -5,10 +5,11 @@ from pathlib import Path
 from datetime import datetime
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from adb_toolkit_extensions import ToolkitExtensions
+from adb_device_passport import DevicePassport
 from adb_toolkit_utils import find_executable, missing_dependencies, normalize_fastboot_variable, validate_slot
 
 APP = "ADB Toolkit"
-VERSION = "3.1 PRO"
+VERSION = "3.2 PRO"
 
 COMMON = [
     os.path.join(os.environ.get("LOCALAPPDATA", ""), "Android", "Sdk", "platform-tools"),
@@ -61,6 +62,7 @@ FONT_MONO = ("Consolas", 10)
 
 NAV = [
     ("panel", "📊", "Panel"),
+    ("pasaporte", "◈", "Pasaporte"),
     ("dispositivo", "📱", "Dispositivo"),
     ("shell", "💻", "Shell"),
     ("paquetes", "📦", "Paquetes"),
@@ -181,7 +183,7 @@ class LicenseDialog(tk.Toplevel):
             self.error_lbl.config(text="Clave inválida. Revisa el formato XXXX-XXXX-XXXX-XXXX-XXXX.")
 
 
-class App(ToolkitExtensions, tk.Tk):
+class App(DevicePassport, ToolkitExtensions, tk.Tk):
     def __init__(self):
         super().__init__()
         self.withdraw()
@@ -326,6 +328,7 @@ class App(ToolkitExtensions, tk.Tk):
             self.sections[key] = f
 
         self.panel_tab()
+        self.passport_tab()
         self.device_tab()
         self.shell_tab()
         self.pkg_tab()
@@ -452,6 +455,8 @@ class App(ToolkitExtensions, tk.Tk):
             LicenseDialog(self)
             return
         self.active_section = key
+        if key == 'pasaporte':
+            self.passport_options()
         if key == 'inalambrico' and hasattr(self, 'mdns_combo'):
             self.discover_wifi()
         self.sections[key].tkraise()
@@ -743,6 +748,7 @@ class App(ToolkitExtensions, tk.Tk):
         self.after(2500, self._monitor_devices)
 
     def _device_changed(self):
+        self.passport_device_changed()
         if hasattr(self, 'auto_table'):
             self.extensions_device_changed()
         if hasattr(self, 'battery_meter'):
@@ -819,7 +825,7 @@ class App(ToolkitExtensions, tk.Tk):
         self.card_storage = self.make_card(cards_row2, 'ALMACENAMIENTO')
         self.card_sdk = self.make_card(cards_row2, 'SDK')
         actions = self.row(f, pady=(10, 14))
-        for text, command in [('⟳ Actualizar panel', self.panel_refresh), ('📸 Captura rápida', self.screenshot), ('💻 Abrir Shell', lambda: self.show_section('shell'))]:
+        for text, command in [('⟳ Actualizar panel', self.panel_refresh), ('📸 Captura rápida', self.screenshot), ('◈ Abrir pasaporte', lambda: self.show_section('pasaporte')), ('💻 Abrir Shell', lambda: self.show_section('shell'))]:
             ttk.Button(actions, text=text, command=command).pack(side='left', padx=4)
         self.section(f, 'Accesos rápidos', 'Elige qué quieres hacer con tu teléfono.')
         grid = ttk.Frame(f)
