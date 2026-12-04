@@ -748,6 +748,10 @@ class App(DevicePassport, ToolkitExtensions, tk.Tk):
         self.after(2500, self._monitor_devices)
 
     def _device_changed(self):
+        if getattr(self, "media_target", None) and (
+            self.media_target != self.target() or self._device_states.get(self.media_target) != "device"
+        ):
+            self.stop_device_media()
         self.passport_device_changed()
         if hasattr(self, 'auto_table'):
             self.extensions_device_changed()
@@ -891,6 +895,13 @@ class App(DevicePassport, ToolkitExtensions, tk.Tk):
         tabs.add(screen_tab, text="  Pantalla y scrcpy  ")
         tabs.add(tools_tab, text="  Herramientas  ")
 
+        media_tab = ttk.Frame(tabs, padding=8)
+        connection_tab = ttk.Frame(tabs, padding=8)
+        tabs.add(media_tab, text="  Cámara y micrófono  ")
+        tabs.add(connection_tab, text="  Conexión  ")
+        self.build_device_media(media_tab)
+        self.build_device_connection(connection_tab)
+
         b = self.row(info_tab)
         for text, args in [
             ("Información", ["shell", "getprop"]),
@@ -947,6 +958,150 @@ class App(DevicePassport, ToolkitExtensions, tk.Tk):
         ttk.Button(reboot_actions, text="Reiniciar a Bootloader", style="Danger.TButton",
                    command=lambda: self.reboot_confirm(["reboot", "bootloader"], "reiniciar a bootloader")).pack(side="left", padx=3)
         ttk.Button(reboot_actions, text="Reiniciar servidor ADB", command=self.adb_restart_server).pack(side="left", padx=10)
+
+    def build_device_media(self, parent):
+        self.section(parent, "Cámara y micrófono en vivo",
+                     "Requiere Android 12+, scrcpy 3.0+ y depuración ADB autorizada.")
+        actions = self.row(parent)
+        for label, camera, microphone in (
+            ("Cámara", True, False),
+            ("Micrófono", False, True),
+            ("Cámara + micrófono", True, True),
+        ):
+            ttk.Button(actions, text=label, command=lambda c=camera, m=microphone:
+                       self.start_device_media(c, m)).pack(side="left", padx=4)
+        ttk.Button(actions, text="Detener", command=self.stop_device_media).pack(side="left", padx=4)
+        self.media_status = tk.StringVar(value="Sesión detenida.")
+        ttk.Label(parent, textvariable=self.media_status, wraplength=650).pack(anchor="w", pady=10)
+        self.media_process = None
+        self.media_target = None
+        self.media_request = None
+
+    def authorized_device(self):
+        serial = self.target()
+        if not self.require_device():
+            return None
+        if getattr(self, "_device_states", {}).get(serial) != "device":
+            self.toast("Desbloquea el teléfono y autoriza la depuración ADB.", "warning")
+            return None
+        return serial
+
+    def start_device_media(self, camera, microphone):
+        if self.media_request or self.media_process:
+            self.toast("Detén la sesión actual antes de iniciar otra.", "warning")
+            return
+        serial = self.authorized_device()
+        if not serial:
+            return
+        if not self.scrcpy:
+            self.toast("Instala scrcpy 3.0 o posterior y vuelve a detectar las herramientas.", "error")
+            return
+        source = "cámara y micrófono" if camera and microphone else "cámara" if camera else "micrófono"
+        if not messagebox.askyesno(APP, f"¿Abrir {source} en directo desde {serial}?\n\n"
+                                   "Continúa solo si tienes autorización de la persona que usa el teléfono."):
+            return
+        request = self.media_request = object()
+        self.media_target = serial
+        self.media_status.set("Comprobando compatibilidad…")
+
+        def launch(out, err):
+            if self.media_request is not request:
+                return
+            self.media_request = None
+            if self.target() != serial or self._device_states.get(serial) != "device":
+                self.stop_device_media()
+                return
+            sdk = (out or "").strip()
+            if err or not sdk.isdecimal() or int(sdk) < 31:
+                self.media_status.set(err or "Esta sesión requiere Android 12 o posterior.")
+                return
+            options = ["--no-control", "--window-title", f"ADB Toolkit · {source} · {serial}"]
+            options += ["--video-source=camera", "--camera-facing=back"] if camera else ["--no-video"]
+            options += ["--audio-source=mic", "--require-audio"] if microphone else ["--no-audio"]
+            try:
+                env = dict(os.environ, ADB=self.adb)
+                process = subprocess.Popen([self.scrcpy, "--serial", serial, *options],
+                                           env=env, creationflags=NO_WINDOW)
+            except OSError as exc:
+                self.media_status.set(f"No se pudo abrir scrcpy. {exc}")
+                return
+            self.media_process = process
+            self._track_child(process)
+            self.media_status.set(f"Sesión de {source} iniciada para {serial}.")
+            self.after(300, lambda: self.check_device_media(process))
+
+        self.run_async(["shell", "getprop", "ro.build.version.sdk"], launch, serial, timeout=8)
+
+    def check_device_media(self, process):
+        if self.media_process is not process:
+            return
+        code = process.poll()
+        if code is None:
+            self.after(300, lambda: self.check_device_media(process))
+            return
+        self.media_process = None
+        self.media_target = None
+        self.media_status.set("Sesión finalizada." if code == 0 else
+                              f"scrcpy terminó con código {code}. Revisa la versión y los accesos en Android.")
+
+    def stop_device_media(self):
+        process = self.media_process
+        self.media_request = self.media_process = self.media_target = None
+        if process and process.poll() is None:
+            try:
+                process.terminate()
+            except ProcessLookupError:
+                pass
+        self.media_status.set("Sesión detenida.")
+
+    def build_device_connection(self, parent):
+        self.section(parent, "Conexión con el teléfono",
+                     "Comprueba el enlace ADB o envía un APK de confianza para instalarlo desde Android.")
+        actions = self.row(parent)
+        ttk.Button(actions, text="Comprobar conexión", command=self.check_device_connection).pack(side="left", padx=4)
+        ttk.Button(actions, text="Emparejar por Wi-Fi",
+                   command=lambda: self.show_section("inalambrico")).pack(side="left", padx=4)
+        ttk.Button(actions, text="Enviar APK al teléfono",
+                   command=self.send_connection_apk).pack(side="left", padx=4)
+        self.connection_status = tk.StringVar(value="Para USB, usa un cable de datos y autoriza la depuración en Android.")
+        ttk.Label(parent, textvariable=self.connection_status, wraplength=650).pack(anchor="w", pady=10)
+
+    def check_device_connection(self):
+        serial = self.target()
+        if not self.require_device():
+            return
+
+        def done(out, err):
+            if self.target() == serial:
+                self.connection_status.set(f"{serial} · {err or (out or '').strip() or 'Sin respuesta.'}")
+
+        self.run_async(["get-state"], done, serial, timeout=8, busy_msg="Comprobando conexión…")
+
+    def send_connection_apk(self):
+        serial = self.authorized_device()
+        if not serial:
+            return
+        path = filedialog.askopenfilename(filetypes=[("APK de Android", "*.apk")])
+        if not path:
+            return
+        source = Path(path)
+        if source.suffix.lower() != ".apk" or not zipfile.is_zipfile(source):
+            self.toast("Selecciona un archivo APK válido.", "error")
+            return
+        if not messagebox.askyesno(APP, f"¿Enviar {source.name} a {serial}?\n\n"
+                                   "La persona con el teléfono podrá revisar y confirmar la instalación en Android."):
+            return
+        name = f"ADBToolkit-{secrets.token_hex(4)}.apk"
+        destination = f"/sdcard/Download/{name}"
+
+        def done(_out, err):
+            if err:
+                self.connection_status.set(f"{serial} · Error de transferencia. {err}")
+                return
+            self.connection_status.set(f"{serial} · En el teléfono, abre Archivos → Descargas → {name} "
+                                       "y confirma la instalación si reconoces el APK.")
+
+        self.run_async(["push", str(source), destination], done, serial, timeout=600, busy_msg="Enviando APK…")
 
     def reboot_confirm(self, args, label):
         if not self.require_device():

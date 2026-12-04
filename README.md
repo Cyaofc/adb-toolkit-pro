@@ -19,6 +19,30 @@ En Linux puede ser necesario instalar Tkinter mediante el gestor de paquetes de 
 
 Conecta el teléfono, activa la depuración USB y acepta su autorización. Para Wi-Fi, activa la depuración inalámbrica y empareja el dispositivo si se solicita.
 
+## Cámara, micrófono y conexión
+
+En **Dispositivo → Cámara y micrófono**, selecciona una fuente para abrir una sesión
+en vivo en scrcpy. Se necesita un teléfono con Android 12 o posterior, depuración ADB
+autorizada y scrcpy 3.0 o posterior. Confirma que la persona con el teléfono autoriza
+la sesión antes de iniciarla. Usa **Detener** para finalizarla desde ADB Toolkit.
+
+En **Dispositivo → Conexión**, puedes comprobar el enlace con el dispositivo seleccionado,
+ir al flujo de emparejamiento por Wi-Fi o enviar un APK de confianza a Descargas.
+La persona con el teléfono abre el archivo y confirma la instalación en Android.
+El APK puede ser cualquier aplicación compatible que ya tengas. Su efecto sobre la
+conexión depende de la aplicación elegida.
+
+## Compilar en Windows
+
+Con Python x64 3.12 y Tkinter instalados, ejecuta en PowerShell desde la raíz del repositorio.
+
+```powershell
+.\scripts\build-windows.ps1
+```
+
+El ejecutable se genera en `dist/ADB-Toolkit-PRO.exe`. Configura ADB y scrcpy con sus
+distribuciones oficiales para usar las funciones de conexión y multimedia.
+
 ## Funciones
 
 - Detección automática de dispositivos y panel de información.
