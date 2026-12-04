@@ -1,0 +1,27 @@
+name: Publicar aplicación de Windows
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - run: python -m unittest discover -s tests
+      - run: ./scripts/build-windows.ps1
+      - name: Publicar el ejecutable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v3.2.1 ./dist/ADB-Toolkit-PRO.exe --target $env:GITHUB_SHA --title "ADB Toolkit PRO 3.2.1 para Windows x64" --notes "Descarga ADB-Toolkit-PRO.exe y ejecútalo en Windows x64. Para las funciones del teléfono instala Android Platform Tools y scrcpy."
