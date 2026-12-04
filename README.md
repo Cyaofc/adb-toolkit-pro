@@ -32,6 +32,14 @@ La persona con el teléfono abre el archivo y confirma la instalación en Androi
 El APK puede ser cualquier aplicación compatible que ya tengas. Su efecto sobre la
 conexión depende de la aplicación elegida.
 
+### APK de conexión
+
+El código del acompañante para Android 11 o posterior está en `android-companion/`.
+Al abrirlo desde el teléfono, muestra cómo vincular la computadora y ofrece un
+acceso directo a Opciones de desarrollador. Android controla la autorización y la
+revocación del emparejamiento. Para compilar el APK desde el código, consulta
+[las instrucciones de compilación](android-companion/README.md).
+
 ## Compilar en Windows
 
 Con Python x64 3.12 y Tkinter instalados, ejecuta en PowerShell desde la raíz del repositorio.
